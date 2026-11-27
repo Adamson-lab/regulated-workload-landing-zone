@@ -35,8 +35,8 @@ flowchart TB
         end
         subgraph WL["Workloads OU"]
             direction LR
-            subgraph PCI[" PCI-CDE OU  +scp:cde-no-internet "]
-                CDE["💳 pay-cde-prod<br/>NO IGW · NO public IP"]
+            subgraph PCI["PCI-CDE OU  +scp:cde-no-internet"]
+                CDE["<br/>💳 pay-cde-prod<br/>NO IGW · NO public IP<br/>&nbsp;"]
             end
             subgraph PCIC["PCI-Connected OU"]
                 EDGE["🧱 pay-edge<br/>ALB + WAF"]
@@ -62,7 +62,6 @@ flowchart TB
     class CDE cde
     class CLIN phi
     class LOG,TOOL,BKP sec
-    style PCI padding:18px 22px
 
 ### The core idea — one control, three frameworks
 
