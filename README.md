@@ -20,50 +20,74 @@
 
 ## Architecture at a glance
 
-```mermaid
+%%{init: {"flowchart": {"nodeSpacing": 50, "rankSpacing": 60, "padding": 20, "curve": "stepBefore"}}}%%
 flowchart TB
     subgraph ORG["AWS Organization — guardrails inherited by OU"]
         direction TB
+
         MGMT["🏛️ Management<br/>Orgs · Identity Center · SCPs"]
+
         subgraph SEC["Security OU"]
+            direction LR
             LOG["🗄️ Log Archive<br/>Org CloudTrail · S3 Object Lock 6y"]
             TOOL["🔎 Security Tooling<br/>GuardDuty · Security Hub PCI 4.0.1<br/>Inspector · Macie · Config packs"]
             BKP["💾 Isolated Backup<br/>vault lock · cross-account copy"]
         end
+
         subgraph INF["Infrastructure OU"]
+            direction LR
             NET["🌐 Network Hub<br/>Transit GW · Network Firewall<br/>egress allow-list"]
             SHR["🔑 Shared Services<br/>DNS · PKI · KMS custodians"]
         end
+
         subgraph WL["Workloads OU"]
             direction LR
+
             subgraph PCI["PCI-CDE OU  +scp:cde-no-internet"]
+                direction LR
                 CDE["💳 pay-cde-prod<br/>NO IGW · NO public IP"]
+                CDE_PAD[" "]
+                CDE ~~~ CDE_PAD
             end
+
             subgraph PCIC["PCI-Connected OU"]
                 EDGE["🧱 pay-edge<br/>ALB + WAF"]
             end
+
             subgraph HIP["HIPAA OU  +scp:hipaa-eligible"]
                 CLIN["🩺 clinical-prod<br/>BAA services only"]
             end
+
             subgraph S2["SOC2-General OU"]
                 SAAS["☁️ saas-prod"]
             end
         end
+
         SBX["🧪 Sandbox OU<br/>never connects to CDE"]
         SUS["⛔ Suspended OU<br/>deny-all quarantine"]
     end
-    MGMT --> SEC & INF & WL
+
+    MGMT --> SEC
+    MGMT --> INF
+    MGMT --> WL
+
     CDE -. all logs .-> LOG
     CLIN -. all logs .-> LOG
-    EDGE -->|inspected| NET --> CDE
+
+    EDGE -->|inspected| NET
+    NET --> CDE
+
     TOOL -. findings .-> MGMT
+
     classDef cde fill:#7f1d1d,stroke:#fca5a5,color:#fff
     classDef phi fill:#1e3a8a,stroke:#93c5fd,color:#fff
     classDef sec fill:#3f3f46,stroke:#a1a1aa,color:#fff
+    classDef spacer fill:transparent,stroke:transparent,color:transparent
+
     class CDE cde
     class CLIN phi
     class LOG,TOOL,BKP sec
-```
+    class CDE_PAD spacer
 
 
 ### The core idea — one control, three frameworks
