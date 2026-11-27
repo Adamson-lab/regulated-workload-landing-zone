@@ -20,7 +20,6 @@
 
 ## Architecture at a glance
 
-```mermaid
 flowchart TB
     subgraph ORG["AWS Organization — guardrails inherited by OU"]
         direction TB
@@ -36,7 +35,7 @@ flowchart TB
         end
         subgraph WL["Workloads OU"]
             direction LR
-            subgraph PCI["PCI-CDE OU  +scp:cde-no-internet"]
+            subgraph PCI[" PCI-CDE OU  +scp:cde-no-internet "]
                 CDE["💳 pay-cde-prod<br/>NO IGW · NO public IP"]
             end
             subgraph PCIC["PCI-Connected OU"]
@@ -63,7 +62,7 @@ flowchart TB
     class CDE cde
     class CLIN phi
     class LOG,TOOL,BKP sec
-```
+    style PCI padding:18px 22px
 
 ### The core idea — one control, three frameworks
 
