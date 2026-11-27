@@ -90,9 +90,20 @@ jobs:
           echo "exit=$?" >> "$GITHUB_OUTPUT"
         env: { PYTHONPATH: engine }
 
+      - name: Upload SARIF artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rlz-sarif
+          path: rlz.sarif
+          if-no-files-found: ignore
+
       - name: Upload SARIF to code scanning
+        continue-on-error: true
         uses: github/codeql-action/upload-sarif@v4
-        with: { sarif_file: rlz.sarif, category: rlz }
+        with:
+          sarif_file: rlz.sarif
+          category: rlz
 
       - name: PR comment
         if: github.event_name == 'pull_request'
