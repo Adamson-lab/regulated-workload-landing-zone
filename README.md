@@ -36,7 +36,7 @@ flowchart TB
         subgraph WL["Workloads OU"]
             direction LR
             subgraph PCI["PCI-CDE OU  +scp:cde-no-internet"]
-                CDE["<br/>💳 pay-cde-prod<br/>NO IGW · NO public IP<br/>&nbsp;"]
+                CDE["<br/><br/>💳 pay-cde-prod<br/>NO IGW · NO public IP<br/><br/>&nbsp;"]
             end
             subgraph PCIC["PCI-Connected OU"]
                 EDGE["🧱 pay-edge<br/>ALB + WAF"]
