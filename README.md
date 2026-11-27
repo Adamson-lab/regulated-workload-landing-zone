@@ -23,33 +23,33 @@
 flowchart TB
     subgraph ORG["AWS Organization — guardrails inherited by OU"]
         direction TB
-        MGMT["🏛️ Management<br/>Orgs · Identity Center · SCPs"]
+        MGMT["🏛️ Management — Orgs · Identity Center · SCPs"]
         subgraph SEC["Security OU"]
-            LOG["🗄️ Log Archive<br/>Org CloudTrail · S3 Object Lock 6y"]
-            TOOL["🔎 Security Tooling<br/>GuardDuty · Security Hub PCI 4.0.1<br/>Inspector · Macie · Config packs"]
-            BKP["💾 Isolated Backup<br/>vault lock · cross-account copy"]
+            LOG["🗄️ Log Archive — Org CloudTrail · S3 Object Lock 6y"]
+            TOOL["🔎 Security Tooling — GuardDuty · Security Hub PCI 4.0.1 · Inspector · Macie · Config packs"]
+            BKP["💾 Isolated Backup — vault lock · cross-account copy"]
         end
         subgraph INF["Infrastructure OU"]
-            NET["🌐 Network Hub<br/>Transit GW · Network Firewall<br/>egress allow-list"]
-            SHR["🔑 Shared Services<br/>DNS · PKI · KMS custodians"]
+            NET["🌐 Network Hub — Transit GW · Network Firewall · egress allow-list"]
+            SHR["🔑 Shared Services — DNS · PKI · KMS custodians"]
         end
         subgraph WL["Workloads OU"]
             direction LR
-            subgraph PCI["&nbsp;&nbsp;PCI-CDE OU  +scp:cde-no-internet&nbsp;&nbsp;"]
-                CDE["<br/>💳 pay-cde-prod<br/>NO IGW · NO public IP<br/><br/>"]
+            subgraph PCI["   PCI-CDE OU  +scp:cde-no-internet   "]
+                CDE["💳 pay-cde-prod (NO IGW · NO public IP)"]
             end
             subgraph PCIC["PCI-Connected OU"]
-                EDGE["🧱 pay-edge<br/>ALB + WAF"]
+                EDGE["🧱 pay-edge — ALB + WAF"]
             end
             subgraph HIP["HIPAA OU  +scp:hipaa-eligible"]
-                CLIN["🩺 clinical-prod<br/>BAA services only"]
+                CLIN["🩺 clinical-prod — BAA services only"]
             end
             subgraph S2["SOC2-General OU"]
                 SAAS["☁️ saas-prod"]
             end
         end
-        SBX["🧪 Sandbox OU<br/>never connects to CDE"]
-        SUS["⛔ Suspended OU<br/>deny-all quarantine"]
+        SBX["🧪 Sandbox OU — never connects to CDE"]
+        SUS["⛔ Suspended OU — deny-all quarantine"]
     end
     MGMT --> SEC & INF & WL
     CDE -. all logs .-> LOG
