@@ -1,0 +1,118 @@
+name: compliance-gate
+
+# Every infrastructure change is evaluated against PCI DSS, HIPAA and SOC 2
+# BEFORE it can merge (PCI 6.5.1/6.5.2, SOC 2 CC8.1). Findings appear as
+# GitHub code-scanning alerts (SARIF) and as a PR comment with clause references.
+
+on:
+  pull_request:
+    paths: ["terraform/**", "policies/**", "controls/**", "engine/**"]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  security-events: write
+  id-token: write
+
+jobs:
+  engine-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  terraform-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8" }
+      - name: terraform fmt (run `terraform fmt -recursive terraform` locally to fix)
+        run: terraform fmt -check -recursive -diff terraform
+        continue-on-error: true
+      - name: validate every module
+        run: |
+          for d in terraform/modules/*/ terraform/envs/prod/; do
+            echo "::group::$d"; terraform -chdir="$d" init -backend=false -input=false >/dev/null && terraform -chdir="$d" validate; echo "::endgroup::"
+          done
+      - name: checkov (independent second opinion)
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          framework: terraform
+          soft_fail: true
+          output_format: sarif
+          output_file_path: checkov.sarif
+
+  plan-and-gate:
+    needs: [engine-tests, terraform-static]
+    runs-on: ubuntu-latest
+    environment: prod-plan
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: "1.9.8", terraform_wrapper: false }
+
+      - name: Configure AWS (OIDC, read-only plan role)
+        if: ${{ vars.PLAN_ROLE_ARN != '' }}
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.PLAN_ROLE_ARN }}
+          aws-region: eu-west-1
+
+      - name: terraform plan -> JSON
+        if: ${{ vars.PLAN_ROLE_ARN != '' }}
+        working-directory: terraform/envs/prod
+        run: |
+          terraform init -input=false -backend-config=backend.hcl
+          terraform plan -input=false -out=tfplan
+          terraform show -json tfplan > ../../../plan.json
+
+      - name: fall back to bundled example plan (no AWS creds configured)
+        if: ${{ vars.PLAN_ROLE_ARN == '' }}
+        run: cp examples/plan-compliant.json plan.json
+
+      - name: rlz scan
+        id: scan
+        run: |
+          set +e
+          python -m rlz scan --plan plan.json --sarif rlz.sarif --md rlz.md --html rlz.html
+          echo "exit=$?" >> "$GITHUB_OUTPUT"
+        env: { PYTHONPATH: engine }
+
+      - name: Upload SARIF to code scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with: { sarif_file: rlz.sarif, category: rlz }
+
+      - name: PR comment
+        if: github.event_name == 'pull_request'
+        uses: marocchino/sticky-pull-request-comment@v2
+        with: { header: rlz, path: rlz.md }
+
+      - name: Scope check (strict)
+        run: python -m rlz scope --topology examples/topology.yaml --strict --md scope.md
+        env: { PYTHONPATH: engine }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: compliance-report
+          path: |
+            rlz.html
+            rlz.md
+            rlz.sarif
+            scope.md
+
+      - name: Enforce gate
+        if: steps.scan.outputs.exit != '0'
+        run: |
+          echo "::error::Critical/high compliance findings — merge blocked. See PR comment / code scanning."
+          exit 1

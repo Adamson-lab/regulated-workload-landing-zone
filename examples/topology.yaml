@@ -1,0 +1,34 @@
+# Declared system topology for PCI/HIPAA scoping (`python -m rlz scope`).
+# data:      chd = cardholder data (PAN), phi = electronic protected health information
+# services:  security services this system provides to others (makes it security-impacting)
+# carries:   regulated data on the flow; encrypted / inspected describe the path
+systems:
+  - { id: internet,          zone: internet }
+  - { id: edge-waf-alb,      zone: dmz,            account: pay-edge }
+  - { id: payment-api,       zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: tokenizer,         zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: card-vault-db,     zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: inspection-fw,     zone: network-hub,    account: network,      services: [nsc-inspection] }
+  - { id: identity-center,   zone: shared-services, account: management,  services: [identity] }
+  - { id: log-archive,       zone: shared-services, account: log-archive, services: [logging] }
+  - { id: hsm-kms,           zone: shared-services, account: security,    services: [key-management] }
+  - { id: orders-service,    zone: corp-workloads, account: commerce-prod }
+  - { id: analytics-lake,    zone: corp-workloads, account: data-prod }
+  - { id: ehr-ingest,        zone: hipaa,          account: clinical-prod, data: [phi] }
+  - { id: clinical-records,  zone: hipaa,          account: clinical-prod, data: [phi] }
+  - { id: dev-sandbox,       zone: sandbox,        account: sandbox-42 }
+
+connections:
+  - { from: internet,        to: edge-waf-alb,   port: 443, encrypted: true }
+  - { from: edge-waf-alb,    to: inspection-fw,  port: 443, encrypted: true }
+  - { from: inspection-fw,   to: payment-api,    port: 8443, carries: [chd], encrypted: true, inspected: true }
+  - { from: payment-api,     to: tokenizer,      port: 8443, carries: [chd], encrypted: true }
+  - { from: tokenizer,       to: card-vault-db,  port: 5432, carries: [chd], encrypted: true }
+  - { from: payment-api,     to: orders-service, port: 443, encrypted: true }   # tokens only, no PAN
+  - { from: identity-center, to: payment-api,    port: 443, encrypted: true }
+  - { from: payment-api,     to: log-archive,    port: 443, encrypted: true }
+  - { from: tokenizer,       to: hsm-kms,        port: 443, encrypted: true }
+  - { from: orders-service,  to: analytics-lake, port: 443, encrypted: true }
+  - { from: internet,        to: ehr-ingest,     port: 443, carries: [phi], encrypted: true }
+  - { from: ehr-ingest,      to: clinical-records, port: 443, carries: [phi], encrypted: true }
+  - { from: clinical-records, to: log-archive,   port: 443, encrypted: true }

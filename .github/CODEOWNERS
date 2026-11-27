@@ -1,0 +1,5 @@
+# Two-person rule on anything that changes the compliance boundary
+/controls/          @Adamson-lab
+/policies/          @Adamson-lab
+/terraform/         @Adamson-lab
+/engine/rlz/checks.py @Adamson-lab

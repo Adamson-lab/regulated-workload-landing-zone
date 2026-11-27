@@ -1,0 +1,195 @@
+# Unified Control Catalog — one control, three frameworks.
+# Each control is implemented once (Terraform module / SCP / automated check)
+# and mapped to every framework clause it satisfies. Auditors read the
+# crosswalk generated from this file: `python -m rlz crosswalk`.
+#
+# Framework versions: PCI DSS v4.0.1, HIPAA Security Rule (45 CFR Part 164 Subpart C),
+# AICPA SOC 2 Trust Services Criteria (2017, rev. 2022 points of focus).
+
+version: 1
+frameworks:
+  pci:   { name: "PCI DSS v4.0.1" }
+  hipaa: { name: "HIPAA Security Rule" }
+  soc2:  { name: "SOC 2 TSC (2017)" }
+
+controls:
+  - id: RLZ-IAM-01
+    title: Strong authentication; no root or long-lived human credentials
+    layer: preventive
+    pci:   ["8.4.1", "8.4.2", "8.6.1"]
+    hipaa: ["164.312(d)"]
+    soc2:  ["CC6.1"]
+    implemented_by: [scp:deny-root-and-iam-users, tf:organization]
+    checks: [IAM-NO-USER-KEYS]
+
+  - id: RLZ-IAM-02
+    title: Least privilege — no wildcard administrative policies
+    layer: preventive
+    pci:   ["7.2.1", "7.2.2"]
+    hipaa: ["164.308(a)(4)", "164.312(a)(1)"]
+    soc2:  ["CC6.3"]
+    implemented_by: [tf:workload-baseline]
+    checks: [IAM-NO-WILDCARD-ADMIN]
+
+  - id: RLZ-LOG-01
+    title: Organization-wide, multi-region audit trail with integrity validation
+    layer: detective
+    pci:   ["10.2.1", "10.3.4"]
+    hipaa: ["164.312(b)", "164.312(c)(1)"]
+    soc2:  ["CC7.2"]
+    implemented_by: [tf:log-archive, scp:protect-security-services]
+    checks: [LOG-TRAIL-ORG-MULTIREGION]
+
+  - id: RLZ-LOG-02
+    title: Immutable log archive (WORM) with regulated retention
+    layer: preventive
+    pci:   ["10.3.3", "10.5.1"]
+    hipaa: ["164.316(b)(2)(i)", "164.312(c)(1)"]
+    soc2:  ["CC7.2", "CC7.3"]
+    implemented_by: [tf:log-archive]
+    checks: [LOG-ARCHIVE-OBJECT-LOCK]
+    params: { min_retention_days: 2190 }   # 6 years satisfies HIPAA docs and PCI 12 months
+
+  - id: RLZ-ENC-01
+    title: Encryption at rest with customer-managed KMS keys
+    layer: preventive
+    pci:   ["3.5.1"]
+    hipaa: ["164.312(a)(2)(iv)"]
+    soc2:  ["CC6.1", "C1.1"]
+    implemented_by: [tf:kms, scp:deny-unencrypted-storage]
+    checks: [ENC-S3-KMS, ENC-RDS, ENC-EBS]
+
+  - id: RLZ-ENC-02
+    title: Cryptographic key lifecycle — rotation and separation by data class
+    layer: preventive
+    pci:   ["3.6.1", "3.7.4"]
+    hipaa: ["164.312(a)(2)(iv)"]
+    soc2:  ["CC6.1"]
+    implemented_by: [tf:kms]
+    checks: [ENC-KMS-ROTATION]
+
+  - id: RLZ-ENC-03
+    title: Strong cryptography in transit (TLS 1.2+)
+    layer: preventive
+    pci:   ["4.2.1"]
+    hipaa: ["164.312(e)(1)", "164.312(e)(2)(ii)"]
+    soc2:  ["CC6.7"]
+    implemented_by: [tf:workload-baseline]
+    checks: [TLS-LISTENER-POLICY]
+
+  - id: RLZ-NET-01
+    title: CDE segmentation — no direct internet path into cardholder data environment
+    layer: preventive
+    pci:   ["1.3.1", "1.3.2", "1.4.1", "1.4.4"]
+    hipaa: ["164.312(e)(1)"]
+    soc2:  ["CC6.6"]
+    implemented_by: [tf:network-cde, scp:cde-no-internet]
+    checks: [NET-CDE-NO-IGW, NET-CDE-NO-PUBLIC-IP]
+
+  - id: RLZ-NET-02
+    title: No unrestricted inbound rules on security groups
+    layer: preventive
+    pci:   ["1.2.1", "1.3.1"]
+    hipaa: ["164.312(e)(1)"]
+    soc2:  ["CC6.6"]
+    implemented_by: [tf:network-cde]
+    checks: [NET-SG-NO-OPEN-INGRESS]
+
+  - id: RLZ-NET-03
+    title: Network traffic logging (VPC Flow Logs) on every VPC
+    layer: detective
+    pci:   ["10.2.1", "11.5.1"]
+    hipaa: ["164.312(b)"]
+    soc2:  ["CC7.2"]
+    implemented_by: [tf:network-cde]
+    checks: [NET-FLOW-LOGS]
+
+  - id: RLZ-DET-01
+    title: Threat detection enabled organization-wide
+    layer: detective
+    pci:   ["11.5.1", "10.4.1"]
+    hipaa: ["164.308(a)(1)(ii)(D)", "164.308(a)(6)(ii)"]
+    soc2:  ["CC7.2", "CC7.3"]
+    implemented_by: [tf:security-tooling, scp:protect-security-services]
+    checks: [DET-GUARDDUTY]
+
+  - id: RLZ-DET-02
+    title: Continuous configuration compliance (Config + Security Hub standards)
+    layer: detective
+    pci:   ["1.2.7", "2.2.1", "12.4.2"]
+    hipaa: ["164.308(a)(8)"]
+    soc2:  ["CC4.1", "CC7.1"]
+    implemented_by: [tf:security-tooling]
+    checks: [DET-SECURITYHUB-PCI]
+
+  - id: RLZ-VUL-01
+    title: Automated vulnerability scanning of compute and images
+    layer: detective
+    pci:   ["6.3.3", "11.3.1"]
+    hipaa: ["164.308(a)(1)(ii)(B)"]
+    soc2:  ["CC7.1"]
+    implemented_by: [tf:security-tooling]
+    checks: [VUL-INSPECTOR]
+
+  - id: RLZ-DAT-01
+    title: Sensitive data discovery (PAN / PHI) to confirm scope
+    layer: detective
+    pci:   ["12.5.2", "A3.2.5.1"]
+    hipaa: ["164.308(a)(1)(ii)(A)"]
+    soc2:  ["C1.1"]
+    implemented_by: [tf:security-tooling]
+    checks: [DAT-MACIE]
+
+  - id: RLZ-BCK-01
+    title: Immutable backups with vault lock (ransomware resilience)
+    layer: responsive
+    pci:   ["12.10.1"]
+    hipaa: ["164.308(a)(7)(ii)(A)", "164.308(a)(7)(ii)(B)"]
+    soc2:  ["A1.2", "A1.3"]
+    implemented_by: [tf:backup]
+    checks: [BCK-VAULT-LOCK]
+
+  - id: RLZ-GOV-01
+    title: Region restriction / data residency guardrail
+    layer: preventive
+    pci:   ["12.5.2"]
+    hipaa: ["164.308(a)(1)(ii)(B)"]
+    soc2:  ["CC3.2", "C1.1"]
+    implemented_by: [scp:deny-unapproved-regions]
+    checks: []
+
+  - id: RLZ-GOV-02
+    title: Mandatory data-classification and compliance-scope tagging (asset inventory)
+    layer: preventive
+    pci:   ["12.5.1", "9.4.2"]
+    hipaa: ["164.308(a)(1)(ii)(A)", "164.310(d)(1)"]
+    soc2:  ["CC6.1", "C1.1"]
+    implemented_by: [tf:workload-baseline]
+    checks: [GOV-MANDATORY-TAGS]
+
+  - id: RLZ-GOV-03
+    title: HIPAA-eligible services only in PHI accounts (BAA coverage)
+    layer: preventive
+    pci:   []
+    hipaa: ["164.308(b)(1)", "164.314(a)(1)"]
+    soc2:  ["CC9.2"]
+    implemented_by: [scp:hipaa-eligible-services]
+    checks: [GOV-HIPAA-ELIGIBLE]
+
+  - id: RLZ-CHG-01
+    title: Policy-as-code gate on every infrastructure change
+    layer: preventive
+    pci:   ["6.5.1", "6.5.2"]
+    hipaa: ["164.308(a)(8)"]
+    soc2:  ["CC8.1"]
+    implemented_by: [ci:compliance-gate]
+    checks: []
+
+  - id: RLZ-EVD-01
+    title: Tamper-evident evidence collection for audits
+    layer: responsive
+    pci:   ["12.4.2.1", "10.3.4"]
+    hipaa: ["164.316(b)(1)"]
+    soc2:  ["CC4.1", "CC4.2"]
+    implemented_by: [engine:evidence]
+    checks: []

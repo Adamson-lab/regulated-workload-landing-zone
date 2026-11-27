@@ -1,0 +1,26 @@
+# The same estate six months later — the kind of drift a QSA finds on day one.
+systems:
+  - { id: internet,          zone: internet }
+  - { id: edge-waf-alb,      zone: dmz,            account: pay-edge }
+  - { id: payment-api,       zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: tokenizer,         zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: card-vault-db,     zone: cde,            account: pay-cde-prod, data: [chd] }
+  - { id: inspection-fw,     zone: network-hub,    account: network,      services: [nsc-inspection] }
+  - { id: log-archive,       zone: shared-services, account: log-archive, services: [logging] }
+  - { id: orders-service,    zone: corp-workloads, account: commerce-prod }
+  - { id: analytics-lake,    zone: corp-workloads, account: data-prod }
+  - { id: fraud-ml,          zone: corp-workloads, account: data-prod, data: [chd] }   # copied PANs for model training
+  - { id: ehr-ingest,        zone: hipaa,          account: clinical-prod, data: [phi] }
+  - { id: clinical-records,  zone: hipaa,          account: clinical-prod, data: [phi] }
+  - { id: dev-sandbox,       zone: sandbox,        account: sandbox-42 }
+
+connections:
+  - { from: internet,        to: edge-waf-alb,   port: 443, encrypted: true }
+  - { from: edge-waf-alb,    to: inspection-fw,  port: 443, encrypted: true }
+  - { from: inspection-fw,   to: payment-api,    port: 8443, carries: [chd], encrypted: true, inspected: true }
+  - { from: payment-api,     to: tokenizer,      port: 8443, carries: [chd], encrypted: true }
+  - { from: tokenizer,       to: card-vault-db,  port: 5432, carries: [chd], encrypted: false }
+  - { from: card-vault-db,   to: analytics-lake, port: 5432, carries: [chd], encrypted: true }
+  - { from: dev-sandbox,     to: payment-api,    port: 8443 }
+  - { from: payment-api,     to: log-archive,    port: 443, encrypted: true }
+  - { from: ehr-ingest,      to: clinical-records, port: 80, carries: [phi], encrypted: false }

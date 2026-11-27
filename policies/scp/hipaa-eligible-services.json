@@ -1,0 +1,19 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AllowOnlyHipaaEligibleServices",
+      "Effect": "Deny",
+      "NotAction": [
+        "s3:*", "kms:*", "rds:*", "dynamodb:*", "ec2:*", "elasticloadbalancing:*", "ecs:*", "eks:*", "ecr:*",
+        "lambda:*", "sqs:*", "sns:*", "logs:*", "cloudwatch:*", "cloudtrail:*", "iam:*", "sts:*",
+        "backup:*", "secretsmanager:*", "kinesis:*", "firehose:*", "apigateway:*", "execute-api:*",
+        "elasticfilesystem:*", "elasticache:*", "wafv2:*", "acm:*", "network-firewall:*", "guardduty:*",
+        "config:*", "securityhub:*", "macie2:*", "inspector2:*", "healthlake:*", "states:*", "glue:*",
+        "athena:*", "ssm:*", "organizations:Describe*", "organizations:List*", "support:*", "sso:*",
+        "tag:*", "events:*", "xray:*", "access-analyzer:*", "health:*"
+      ],
+      "Resource": "*"
+    }
+  ]
+}

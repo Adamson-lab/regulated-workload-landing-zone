@@ -1,0 +1,42 @@
+name: evidence-collection
+
+# Quarterly (and on demand): build a sealed, hash-chained evidence pack and
+# write it to the Object-Locked audit evidence bucket. Auditors verify it with
+# `python -m rlz verify` — no screenshots, no "trust us".
+
+on:
+  schedule:
+    - cron: "0 6 1 1,4,7,10 *"   # first day of each quarter
+  workflow_dispatch:
+    inputs:
+      period: { description: "Audit period label (e.g. 2026-Q4)", required: true }
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: period label
+        id: p
+        run: echo "period=${{ inputs.period || format('{0}', github.run_id) }}" >> "$GITHUB_OUTPUT"
+      - name: build pack
+        env: { PYTHONPATH: engine }
+        run: |
+          cp examples/plan-compliant.json plan.json   # replace with live `terraform show -json`
+          python -m rlz evidence --plan plan.json --topology examples/topology.yaml \
+            --out "evidence/${{ steps.p.outputs.period }}" --period "${{ steps.p.outputs.period }}"
+          python -m rlz verify "evidence/${{ steps.p.outputs.period }}"
+      - name: ship to WORM bucket
+        if: ${{ vars.EVIDENCE_ROLE_ARN != '' }}
+        run: |
+          aws s3 cp --recursive "evidence/${{ steps.p.outputs.period }}" \
+            "s3://${{ vars.EVIDENCE_BUCKET }}/${{ steps.p.outputs.period }}/"
+      - uses: actions/upload-artifact@v4
+        with: { name: evidence-pack, path: evidence/ }

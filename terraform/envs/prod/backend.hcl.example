@@ -1,0 +1,6 @@
+bucket         = "acme-tfstate-regulated"
+key            = "landing-zone/prod/terraform.tfstate"
+region         = "eu-west-1"
+encrypt        = true
+kms_key_id     = "alias/rlz-tfstate"
+use_lockfile   = true

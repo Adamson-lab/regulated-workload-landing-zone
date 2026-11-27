@@ -1,0 +1,18 @@
+accounts = {
+  log_archive = "111111111111"
+  security    = "222222222222"
+  pci_cde     = "333333333333"
+  hipaa       = "444444444444"
+}
+
+transit_gateway_id       = "tgw-0abc1234def567890"
+inspection_attachment_id = "tgw-attach-0inspect000000001"
+
+auditor_role_arns   = ["arn:aws:iam::222222222222:role/rlz-internal-audit"]
+key_admin_role_arns = ["arn:aws:iam::222222222222:role/rlz-key-custodians"]
+alert_emails        = ["soc@example.com"]
+
+backup_vault_arns = {
+  pci   = "arn:aws:backup:eu-west-1:555555555555:backup-vault:rlz-isolated-pci"
+  hipaa = "arn:aws:backup:eu-west-1:555555555555:backup-vault:rlz-isolated-hipaa"
+}
